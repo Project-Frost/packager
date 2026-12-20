@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# packager — Frost Linux package manager.
+#
+# A Bash frontend for pacman: same flag grammar, Frost branding, and a few
+# convenience shortcuts. Pulls from the Arch repositories configured in
+# /etc/pacman.conf, plus the Artix repos used for dinit services.
+#
+#   packager -S <pkg>      install
+#   packager -R <pkg>      remove
+#   packager -Syu          sync + full upgrade
+#   packager -Ss <query>   search
+#   packager -Qi <pkg>     info
+#   packager search <q>    alias for -Ss
+#   packager install <p>   alias for -S
+#   packager remove <p>    alias for -R
+#   packager upgrade       alias for -Syu
+#   packager --help
+
+set -euo pipefail
+
+CYAN=$'\033[1;36m'; DIM=$'\033[2m'; RESET=$'\033[0m'
+banner() { printf '%s[frost packager]%s %s\n' "$CYAN" "$RESET" "$*"; }
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ] || [ $# -eq 0 ]; then
+    cat <<'EOF'
+Frost Linux packager — a pacman-compatible frontend.
+
+Usage:
+  sudo packager -S  <pkg>...     install packages
+  sudo packager -R  <pkg>...     remove packages
+  sudo packager -Syu             refresh databases, upgrade system
+  packager      -Ss <query>      search remote repositories
+  packager      -Qi <pkg>        info on an installed package
+  packager      -Q               list installed packages
+  sudo packager  install <pkg>   same as -S --needed
+  sudo packager  remove  <pkg>   same as -R
+  sudo packager  upgrade         same as -Syu
+       packager  search  <q>     same as -Ss
+EOF
+    exit 0
+fi
+
+# Friendly aliases → pacman flags.
+case "$1" in
+    install)  shift; set -- -S --needed "$@" ;;
+    remove)   shift; set -- -R "$@" ;;
+    upgrade)  shift; set -- -Syu "$@" ;;
+    search)   shift; set -- -Ss "$@" ;;
+    refresh)  shift; set -- -Sy  "$@" ;;
+    clean)    shift; set -- -Sc  "$@" ;;
+esac
+
+if (( EUID == 0 )) && grep -qx 'ID=frost' /etc/os-release && [[ $1 == -S* || $1 == -U* ]] && [[ ! -e /etc/pacman.d/gnupg/.frost-ready ]]; then
+    pacman-key --init
+    pacman-key --populate archlinux artix
+    touch /etc/pacman.d/gnupg/.frost-ready
+fi
+if [[ -t 2 ]]; then banner "pacman $*" >&2; fi
+exec pacman --color auto "$@"
