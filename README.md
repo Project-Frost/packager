@@ -10,7 +10,7 @@ You need Bash, pacman, make and GNU coreutils. Frost Linux already ships a
 copy. To install this standalone version under `/usr/local/bin`, run
 
 ```sh
-git clone https://github.com/top1frost/packager.git
+git clone https://github.com/Project-Frost/packager.git
 cd packager
 make test
 sudo make install
