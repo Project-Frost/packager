@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # packager — Frost Linux package manager.
 #
-# A Bash frontend for pacman: same flag grammar, Frost branding, and a few
-# convenience shortcuts. Pulls from the Arch repositories configured in
+# Takes the same options as pacman, whose engine it uses, and has a few
+# convenience shortcuts. On Frost that engine is in /usr/lib/packager and there
+# is no pacman command. Pulls from the Arch repositories configured in
 # /etc/pacman.conf, plus the Artix repos used for dinit services.
 #
 #   packager -S <pkg>      install
@@ -17,13 +18,15 @@
 #   packager --help
 
 set -euo pipefail
+# The scripts of packages call pacman by name, so they must find it as well.
+if [[ -x /usr/lib/packager/pacman ]]; then export PATH=/usr/lib/packager:$PATH; fi
 
 CYAN=$'\033[1;36m'; DIM=$'\033[2m'; RESET=$'\033[0m'
 banner() { printf '%s[frost packager]%s %s\n' "$CYAN" "$RESET" "$*"; }
 
 if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ] || [ $# -eq 0 ]; then
     cat <<'EOF'
-Frost Linux packager — a pacman-compatible frontend.
+Frost Linux packager. It takes the same options as pacman.
 
 Usage:
   sudo packager -S  <pkg>...     install packages
@@ -86,5 +89,5 @@ if (( EUID == 0 )) && [[ -d /usr/lib/frost ]] && [[ $1 == -S* || $1 == -U* ]] &&
     pacman-key --populate archlinux artix
     touch /etc/pacman.d/gnupg/.frost-ready
 fi
-if [[ -t 2 ]]; then banner "pacman $*" >&2; fi
-exec pacman --color auto "$@"
+if [[ -t 2 ]]; then banner "$*" >&2; fi
+exec -a packager pacman --color auto "$@"

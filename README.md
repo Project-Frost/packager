@@ -1,6 +1,7 @@
 # Packager
 
-A small Bash frontend for pacman, built for Frost Linux. Use short commands
+A small Bash package manager on top of pacman, built for Frost Linux. There it
+replaces the `pacman` command, whose program is in `/usr/lib/packager`. Use short commands
 for everyday tasks or pass pacman flags directly. Pacman handles dependency
 resolution, package signatures and transactions using the system configuration.
 
