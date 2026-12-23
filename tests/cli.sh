@@ -27,6 +27,18 @@ check search -Ss
 check refresh -Sy
 check clean -Sc
 check -Qi -Qi
+
+# Steam brings the Vulkan drivers of the graphics cards it finds.
+mkdir -p "$tmp/pci"/{amd,intel,sound}
+echo 0x030000 | tee "$tmp/pci"/{amd,intel}/class >/dev/null
+echo 0x040300 >"$tmp/pci/sound/class"
+echo 0x1002 | tee "$tmp/pci"/{amd,sound}/vendor >/dev/null
+echo 0x8086 >"$tmp/pci/intel/vendor"
+printf '<%s>\n' --color auto -Syu --needed --ask 4 --ignore linux --needed steam \
+    lib32-vulkan-intel lib32-vulkan-radeon vulkan-intel vulkan-radeon >"$tmp/expected"
+PACKAGER_PCI="$tmp/pci" bash bin/packager install steam | diff -u "$tmp/expected" -
+printf '<%s>\n' --color auto -Ss steam | diff -u - <(bash bin/packager search steam)
+
 bash bin/packager --help >"$tmp/help"
 grep -q 'Usage:' "$tmp/help"
 bash bin/packager | cmp - "$tmp/help"

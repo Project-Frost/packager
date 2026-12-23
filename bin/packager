@@ -36,6 +36,7 @@ Usage:
   sudo packager  remove  <pkg>   same as -R
   sudo packager  upgrade         same as -Syu
        packager  search  <q>     same as -Ss
+  sudo packager  install steam   Steam with the drivers for your graphics card
 EOF
     exit 0
 fi
@@ -50,7 +51,37 @@ case "$1" in
     clean)    shift; set -- -Sc  "$@" ;;
 esac
 
-if (( EUID == 0 )) && grep -qx 'ID=frost' /etc/os-release && [[ $1 == -S* || $1 == -U* ]] && [[ ! -e /etc/pacman.d/gnupg/.frost-ready ]]; then
+# Steam is a 32-bit program. pacman would ask which of a dozen Vulkan drivers to
+# add, so pick the ones for the graphics cards in this computer.
+steam_drivers() {
+    local card vendor
+    for card in "${PACKAGER_PCI:-/sys/bus/pci/devices}"/*; do
+        [[ $(cat "$card/class" 2>/dev/null) == 0x03* ]] || continue
+        vendor=$(cat "$card/vendor")
+        case $vendor in
+            0x1002) echo vulkan-radeon lib32-vulkan-radeon ;;
+            0x8086) echo vulkan-intel lib32-vulkan-intel ;;
+            0x10de)
+                if pacman -Q nvidia-utils >/dev/null 2>&1; then echo lib32-nvidia-utils
+                elif pacman -Q nvidia-580xx-utils >/dev/null 2>&1; then echo lib32-nvidia-580xx-utils
+                else echo vulkan-nouveau lib32-vulkan-nouveau; fi ;;
+            *) echo vulkan-swrast lib32-vulkan-swrast ;;
+        esac
+    done | tr ' ' '\n' | sort -u
+}
+if [[ $1 == -S || $1 == -Sy || $1 == -Syu ]]; then
+    for name in "${@:2}"; do
+        [[ $name == steam || $name == */steam ]] || continue
+        mapfile -t drivers < <(steam_drivers)
+        shift
+        # 32-bit libraries must match the installed 64-bit ones, so upgrade along
+        # with it. --ask 4 makes "yes" the answer when a package was replaced.
+        set -- -Syu --needed --ask 4 --ignore linux "$@" "${drivers[@]}"
+        break
+    done
+fi
+
+if (( EUID == 0 )) && [[ -d /usr/lib/frost ]] && [[ $1 == -S* || $1 == -U* ]] && [[ ! -e /etc/pacman.d/gnupg/.frost-ready ]]; then
     pacman-key --init
     pacman-key --populate archlinux artix
     touch /etc/pacman.d/gnupg/.frost-ready
